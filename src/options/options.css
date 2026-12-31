@@ -9,6 +9,7 @@ p { margin: 0; }
 .check { display: flex; gap: 8px; align-items: center; }
 .field { display: grid; gap: 4px; font-weight: 500; }
 .field input, .field select { font-weight: 400; max-width: 100%; }
+.field textarea { font: 12px/1.5 ui-monospace, monospace; width: 100%; resize: vertical; }
 .small { font-size: 12px; font-weight: 400; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); }

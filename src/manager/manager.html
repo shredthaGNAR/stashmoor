@@ -15,6 +15,8 @@
       <button class="nav-item" id="nav-all" data-group="">All tabs <span class="count" id="count-all"></span></button>
       <div class="nav-label">Groups <button class="ghost small" id="add-group" title="New group">＋</button></div>
       <ul id="group-nav"></ul>
+      <div class="nav-label" title="Worked out from each tab's tags">Categories <button class="ghost small" id="edit-categories" title="Edit categories" aria-label="Edit categories">✎</button></div>
+      <ul id="category-nav"></ul>
       <div class="nav-label">Tags</div>
       <div id="tag-cloud"></div>
     </nav>
@@ -23,7 +25,11 @@
 
   <main>
     <div class="topbar">
-      <input type="search" id="q" placeholder="Search title, URL, tags…   tag:recipes  group:work  site:github  -exclude" autocomplete="off">
+      <input type="search" id="q" placeholder="Search title, URL, tags…   tag:recipes  category:food  site:github  -exclude" autocomplete="off">
+      <div class="seg" role="group" aria-label="Arrange tabs by">
+        <button id="view-groups" data-view="groups">Groups</button>
+        <button id="view-categories" data-view="categories">Categories</button>
+      </div>
       <div class="actions">
         <button id="dupes" title="Find and remove duplicate tabs">Duplicates</button>
         <button id="ai-tag" title="Tag untagged tabs with AI">AI tag</button>

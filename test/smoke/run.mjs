@@ -75,6 +75,7 @@ const saved = st;
 p = await open(null, "manager/manager.html#welcome");
 await p.evaluate((s) => browser.storage.local.set({ state: s }), saved);
 await p.waitForTimeout(300);
+await p.evaluate(() => browser.runtime.sendMessage({ cmd: "saveSettings", patch: { autoFile: false } })); // tested on its own below
 check(await p.locator("#welcome").isVisible(), "welcome banner shows on first run");
 check((await p.locator(".tab").count()) === 3, "manager lists 3 tabs");
 // drag the pasta tab from the session to the Inbox via the sidebar
@@ -103,6 +104,31 @@ await p.waitForTimeout(200);
 check((await p.locator(".tab").count()) === 1 && (await p.inputValue("#q")) === "tag:recipes", "tag cloud filters by tag");
 await p.fill("#q", "");
 await p.waitForTimeout(200);
+// categories: worked out from tags, without moving anything
+await p.click("#view-categories");
+await p.waitForTimeout(200);
+check((await p.locator('.category[data-category="Food & drink"] .tab').count()) === 1, "tagged tab lands in its category");
+check((await p.locator('.category[data-category="Untagged"] .tab').count()) === 2, "tabs without tags are listed as Untagged");
+await p.evaluate((id) => browser.runtime.sendMessage({ cmd: "tagTabs", ids: [id], tags: ["javascript"] }), mdn.id);
+await p.waitForTimeout(300);
+check((await p.locator('.category[data-category="Development"] .tab').count()) === 1, "a new tag recategorises the tab straight away");
+await p.screenshot({ path: path.join(out, "categories.png"), fullPage: true });
+await p.click('#category-nav [data-category="Development"]');
+await p.waitForTimeout(100);
+check((await p.locator(".tab").count()) === 1, "sidebar category narrows the list");
+await p.fill("#q", "category:food");
+await p.click("#nav-all");
+await p.waitForTimeout(200);
+check((await p.locator(".tab").count()) === 1, "category: filter works in search");
+await p.fill("#q", "");
+await p.waitForTimeout(200);
+await p.click('.category[data-category="Food & drink"] button:has-text("Move to group")');
+await p.waitForTimeout(400);
+st = await p.evaluate(() => browser.storage.local._data().state);
+check(st.groups[st.tabs[pasta.id].groupId].name === "Food & drink", "a category can be turned into a group");
+await p.click("#view-groups");
+await p.waitForTimeout(200);
+check((await p.evaluate(() => browser.storage.local._data().settings.viewBy)) === "groups", "layout choice is remembered");
 // selection + move to new group
 await p.click(`.tab[data-id="${mdn.id}"] input[type=checkbox]`);
 await p.selectOption("#sel-move", "__new");
@@ -146,6 +172,31 @@ await dev2.waitForTimeout(300);
 const st2 = await dev2.evaluate(() => browser.storage.local._data().state);
 check(Object.keys(st2.tabs).length === 4, "second device pulls tabs from sync");
 
+// ---- auto-filing: AI tags a new save, which then leaves the Inbox
+p = await open(null, "manager/manager.html", { init: `window.fetch = async (u, o) => {
+  const { tabs } = JSON.parse(JSON.parse(o.body).messages[1].content);
+  return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ tags: Object.fromEntries(tabs.map((t) => [t.id, /pasta/.test(t.url) ? ["recipes"] : ["zzz"]])) }) } }] }));
+};` });
+await p.evaluate(() => browser.runtime.sendMessage({ cmd: "saveSettings", patch: { ai: { apiKey: "sk-test" } } }));
+await p.evaluate(() => browser.runtime.sendMessage({ cmd: "saveUrl", url: "https://food.example/pasta", title: "Pasta" }));
+await p.evaluate(() => browser.runtime.sendMessage({ cmd: "saveUrl", url: "https://odd.example/", title: "Odd" }));
+await p.waitForTimeout(2300);
+const groupOf = (title) => p.evaluate((title) => {
+  const s = browser.storage.local._data().state;
+  return s.groups[Object.values(s.tabs).find((t) => t.title === title).groupId].name;
+}, title);
+check((await groupOf("Pasta")) === "Food & drink", "a new save files itself once the AI tags it");
+check((await groupOf("Odd")) === "Inbox", "a save with no category stays in the Inbox");
+await p.evaluate(() => browser.runtime.sendMessage({ cmd: "saveSettings", patch: { ai: { apiKey: "" } } }));
+await p.evaluate(() => browser.runtime.sendMessage({ cmd: "saveUrl", url: "https://js.example/", title: "JS" }));
+await p.waitForTimeout(200);
+await p.hover('.tab:has-text("JS")');
+await p.click('.tab:has-text("JS") button[title="Edit tags"]');
+await p.fill(".tag-edit", "javascript");
+await p.press(".tag-edit", "Enter");
+await p.waitForTimeout(300);
+check((await groupOf("JS")) === "Development" && /Inbox to Development/.test(await p.textContent(".toast")), "tagging an Inbox tab by hand files it and says where");
+
 // ---- options
 p = await open(null, "options/options.html", { width: 900, height: 1100 });
 await p.fill("#apiKey", "sk-test");
@@ -154,6 +205,18 @@ await p.waitForTimeout(300);
 const settings = await p.evaluate(() => browser.storage.local._data().settings);
 check(settings.ai.apiKey === "sk-test", "options saves API key locally");
 check(!JSON.stringify(await p.evaluate(() => browser.storage.sync._data())).includes("sk-test"), "API key never reaches storage.sync");
+check(await p.isChecked("#autoFile"), "auto-filing is on by default");
+await p.uncheck("#autoFile");
+await p.waitForTimeout(200);
+check((await p.evaluate(() => browser.storage.local._data().settings.autoFile)) === false, "auto-filing can be turned off");
+await p.check("#autoFile");
+await p.fill("#categoryRules", "Pasta night: pasta, recipes\nReading: articles");
+await p.click("#saveCategories");
+await p.waitForTimeout(300);
+check((await p.evaluate(() => browser.storage.local._data().settings.categoryRules)).length === 2, "options saves custom category rules");
+await p.click("#resetCategories");
+await p.waitForTimeout(300);
+check((await p.evaluate(() => browser.storage.local._data().settings.categoryRules)) === null, "options resets to the built-in rules");
 await p.screenshot({ path: path.join(out, "options.png"), fullPage: true });
 if (!CHROMIUM) {
   // Firefox 140+ data consent: asked for with the host permission, and AI

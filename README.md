@@ -9,6 +9,7 @@ _Formerly **Tab Shelf**. Version 0.2.0 has a new add-on ID (`stashmoor@shredthag
 - **Groups.** Save into any group, or save a whole window as a dated "Session" group. Rename, recolour, reorder (drag in the sidebar), restore or delete groups.
 - **Drag and drop.** Drag saved tabs between groups, onto a group in the sidebar, or above another tab to reorder. Select several (Shift-click for a range) and drag them together. You can also drag a link or tab from Firefox onto a group to save it.
 - **Find things fast.** Search title, URL, notes, tags and group names. Filters: `tag:recipes`, `#recipes`, `group:work`, `site:github`, `-exclude`, `"exact phrase"`. Tag cloud in the sidebar. Press `/` to jump to search.
+- **Automatic categories.** Tabs are sorted into topics such as Development or Food & drink from their tags. Switch between Groups and Categories at the top of the manager, search with `category:food`, and edit the rules in settings.
 - **Duplicate removal.** Duplicates are skipped on save (tracking params, `www.`, `#fragments` and trailing slashes are ignored). The Duplicates button cleans up existing ones and merges their tags.
 - **Address bar icon.** A Stashmoor icon in the urlbar saves the page in one click. It turns teal when the page is already saved, and clicking it then shows the page in the manager.
 - **Keyboard shortcuts.** `Alt+Shift+S` save tab (or all selected tabs), `Alt+Shift+W` save window as session, `Alt+Shift+M` open manager, `Alt+Shift+T` open popup. Change them at `about:addons` › ⚙ › *Manage Extension Shortcuts*.
@@ -29,7 +30,7 @@ Needs Firefox 140 or newer. Once the addons.mozilla.org listing is live, install
 Temporary add-ons are removed when Firefox restarts. To keep it installed in Nightly (or Developer Edition):
 
 1. In `about:config`, set `xpinstall.signatures.required` to `false`.
-2. Run `npm install && npm run build` to make `dist/stashmoor-0.2.0.zip`.
+2. Run `npm install && npm run build` to make `dist/stashmoor-0.3.0.zip`.
 3. Open `about:addons`, click ⚙ › **Install Add-on From File…**, and pick the zip.
 
 Or run `npm start` to launch Nightly with the extension loaded via `web-ext`.
@@ -41,7 +42,7 @@ After installing, the urlbar icon may sit behind the `…` page actions menu. Ri
 Once the Chrome Web Store listing is live, install it from there. Until then, load it unpacked:
 
 
-1. Get the Chromium build: download `stashmoor-chromium.zip` from the website, or run `npm install && npm run build:chromium` to make `dist/stashmoor-chromium-0.2.0.zip` (and the unpacked folder `dist/chromium`).
+1. Get the Chromium build: download `stashmoor-chromium.zip` from the website, or run `npm install && npm run build:chromium` to make `dist/stashmoor-chromium-0.3.0.zip` (and the unpacked folder `dist/chromium`).
 2. Unzip it into a folder you will keep.
 3. Open `chrome://extensions` (`edge://extensions` in Edge, `brave://extensions` in Brave) and turn on **Developer mode**.
 4. Click **Load unpacked** and pick the unzipped folder (the one with `manifest.json` in it).
@@ -75,6 +76,15 @@ Open the extension's settings, paste your OpenAI API key, and click **Save AI se
 
 Use **AI tag** in the manager to tag everything untagged (or everything in the selected group), or select tabs and use **AI tag** in the selection bar.
 
+## Categories
+
+Categories are worked out from each tab's tags, so they update as soon as you or the AI change a tag. Nothing leaves the browser for this, and looking at categories never moves a tab. Tabs move only in two cases: auto-filing (below), or **Move to group** on a category.
+
+- Built-in rules cover 17 topics. When a tab's tags match several, the best match wins, and the earlier tag breaks a tie.
+- Tags no rule covers become their own category once two tabs share them. The rest go to **Other**, and tabs without tags to **Untagged**.
+- **Auto-filing.** When a tab in the Inbox gets its first tags, from the AI or from you, it moves into its category's group, which is created if needed. Tabs in Other stay in the Inbox, as do ones whose category comes from a shared tag, unless a group with that name exists. Tabs saved to any other group or session never move, and a tab you drag back to the Inbox stays there. Turn it off in settings.
+- Edit the rules in settings, one per line: `Name: tag, tag`. Rules are stored per device and are not synced or exported.
+
 ## Development
 
 ```
@@ -96,6 +106,7 @@ src/
   manifest.json      Firefox manifest; the Chromium one is generated from it
   background.js      saving, restoring, menus, shortcuts, page action, sync, AI queue
   lib/ops.js         pure data model: groups, tabs, duplicates, search, merge
+  lib/categories.js  sorts tabs into categories from their tags
   lib/syncpack.js    packs state into storage.sync-sized chunks
   lib/io.js          import/export formats
   lib/ai.js          OpenAI-compatible tagging client

@@ -1,5 +1,6 @@
 import { browserName } from "../lib/browser.js";
-import { ensureValid, sortedGroups, tabsInGroup, parseQuery, matchTab, allTags, findDuplicates, INBOX_ID } from "../lib/ops.js";
+import { ensureValid, sortedGroups, tabsInGroup, parseQuery, matchTab, allTags, findDuplicates, findGroupByName, INBOX_ID } from "../lib/ops.js";
+import { categorize, listCategories, OTHER, UNTAGGED } from "../lib/categories.js";
 import { send, op, el, favicon, hostOf, timeAgo, toast, applyTheme } from "../ui/util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +9,11 @@ const DND_TYPE = "application/x-stashmoor-ids";
 let state = ensureValid(null);
 let status = {};
 let activeGroup = ""; // "" = all groups
+let view = null; // "groups" or "categories"; null until settings are read
+let activeCategory = ""; // "" = all categories
+let categoryRules = null;
+let cats = new Map(); // tab id -> category name
+let categoryList = [];
 const selected = new Set();
 let pendingRender = false;
 let dragIds = null;
@@ -15,17 +21,22 @@ let dragIds = null;
 // ------------------------------------------------------------------ data
 
 async function load() {
-  const r = await browser.storage.local.get(["state", "status"]);
+  const r = await browser.storage.local.get(["state", "status", "settings"]);
   state = ensureValid(r.state);
   status = r.status || {};
   for (const id of [...selected]) if (!state.tabs[id]) selected.delete(id);
   if (activeGroup && !state.groups[activeGroup]) activeGroup = "";
+  view ??= r.settings?.viewBy === "categories" ? "categories" : "groups";
+  categoryRules = r.settings?.categoryRules ?? null;
+  cats = categorize(Object.values(state.tabs), categoryRules);
+  categoryList = listCategories(cats, categoryRules);
+  if (activeCategory && !categoryList.some((c) => c.name === activeCategory)) activeCategory = "";
   render();
 }
 
 browser.storage.onChanged.addListener((c, area) => {
   if (area !== "local") return;
-  if (c.state || c.status) {
+  if (c.state || c.status || c.settings) {
     // Don't yank an input out from under the user; render when they're done.
     if (document.activeElement?.matches?.("main .tab input, main .group-head input")) pendingRender = true;
     else load();
@@ -52,7 +63,8 @@ function renderSidebar() {
   const counts = {};
   for (const t of Object.values(state.tabs)) counts[t.groupId] = (counts[t.groupId] || 0) + 1;
   $("count-all").textContent = Object.keys(state.tabs).length;
-  $("nav-all").classList.toggle("active", !activeGroup);
+  $("nav-all").classList.toggle("active", !activeGroup && !activeCategory);
+  for (const b of document.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
 
   $("group-nav").replaceChildren(
     ...sortedGroups(state).map((g) => {
@@ -62,8 +74,7 @@ function renderSidebar() {
         dataset: { group: g.id },
         title: g.name,
         onclick: () => {
-          activeGroup = g.id;
-          render();
+          showIn("groups", g.id);
           window.scrollTo({ top: 0 });
         },
       },
@@ -79,6 +90,24 @@ function renderSidebar() {
       });
       return el("li", {}, b);
     }),
+  );
+
+  $("category-nav").replaceChildren(
+    ...categoryList.map((c) =>
+      el("li", {}, el("button", {
+        class: "nav-item" + (activeCategory === c.name ? " active" : ""),
+        dataset: { category: c.name },
+        title: c.name,
+        onclick: () => {
+          showIn("categories", c.name);
+          window.scrollTo({ top: 0 });
+        },
+      },
+        el("span", { class: "dot", style: { background: c.color } }),
+        el("span", { class: "name" }, c.name),
+        el("span", { class: "count" }, String(c.count)),
+      )),
+    ),
   );
 
   const pq = parseQuery($("q").value);
@@ -106,6 +135,14 @@ function renderSidebar() {
   $("sync-status").textContent = bits.join(" ");
 }
 
+// Switch layout, optionally narrowed to one group id or category name.
+function showIn(nextView, only = "") {
+  view = nextView;
+  activeGroup = view === "groups" ? only : "";
+  activeCategory = view === "categories" ? only : "";
+  render();
+}
+
 function toggleTagFilter(tag) {
   const q = $("q").value;
   const token = `tag:${tag}`;
@@ -117,16 +154,27 @@ function toggleTagFilter(tag) {
 function renderContent() {
   const pq = parseQuery($("q").value);
   const searching = $("q").value.trim().length > 0;
-  const groups = sortedGroups(state).filter((g) => !activeGroup || g.id === activeGroup);
   const frag = document.createDocumentFragment();
   let shown = 0;
 
-  for (const g of groups) {
-    let tabs = tabsInGroup(state, g.id);
-    if (searching) tabs = tabs.filter((t) => matchTab(state, t, pq));
-    if (searching && !tabs.length) continue;
-    shown += tabs.length;
-    frag.append(renderGroup(g, tabs, searching));
+  const match = (tabs) => (searching ? tabs.filter((t) => matchTab(state, t, pq, cats)) : tabs);
+  if (view === "categories") {
+    const byDate = Object.values(state.tabs).sort((a, b) => b.savedAt - a.savedAt);
+    for (const c of categoryList) {
+      if (activeCategory && c.name !== activeCategory) continue;
+      const tabs = match(byDate.filter((t) => cats.get(t.id) === c.name));
+      if (!tabs.length) continue;
+      shown += tabs.length;
+      frag.append(renderCategory(c, tabs, searching));
+    }
+  } else {
+    for (const g of sortedGroups(state)) {
+      if (activeGroup && g.id !== activeGroup) continue;
+      const tabs = match(tabsInGroup(state, g.id));
+      if (searching && !tabs.length) continue;
+      shown += tabs.length;
+      frag.append(renderGroup(g, tabs, searching));
+    }
   }
   $("content").replaceChildren(frag);
   const nothing = $("nothing");
@@ -179,7 +227,38 @@ function renderGroup(g, tabs, searching) {
   return el("section", { class: "group", dataset: { group: g.id } }, head, list);
 }
 
-function renderTab(t) {
+function renderCategory(c, tabs, searching) {
+  const ids = tabs.map((t) => t.id);
+  const list = el("ul", { class: "tabs" }, ...tabs.map((t) => renderTab(t, state.groups[t.groupId])));
+  const tools = [
+    el("button", { class: "ghost", onclick: () => send("openTabs", { ids }) }, "Open all"),
+    el("button", { class: "ghost", onclick: () => send("openTabs", { ids, newWindow: true }) }, "New window"),
+    el("button", { class: "ghost", onclick: () => {
+      ids.forEach((id) => selected.add(id));
+      render();
+    } }, "Select"),
+  ];
+  if (c.name === UNTAGGED) tools.push(el("button", { class: "ghost", onclick: () => runAiTag(ids, true) }, "AI tag these"));
+  else if (c.name !== OTHER) tools.push(el("button", { class: "ghost", title: `Move these tabs into a group called "${c.name}"`, onclick: () => categoryToGroup(c.name, ids) }, "Move to group"));
+  return el("section", { class: "group category", dataset: { category: c.name } },
+    el("div", { class: "group-head", style: { "--gcolor": c.color } },
+      el("h2", {}, c.name),
+      el("span", { class: "meta" }, searching ? `${tabs.length} of ${c.count}` : `${c.count} tab${c.count === 1 ? "" : "s"}`),
+      el("div", { class: "tools" }, ...tools),
+    ),
+    list,
+  );
+}
+
+async function categoryToGroup(name, ids) {
+  if (!confirm(`Move ${ids.length} tab${ids.length === 1 ? "" : "s"} out of ${ids.length === 1 ? "its" : "their"} current groups and into "${name}"?`)) return;
+  const group = findGroupByName(state, name) || (await op("addGroup", name));
+  await send("moveTabs", { ids, groupId: group.id });
+  toast(`Moved ${ids.length} tab${ids.length === 1 ? "" : "s"} to ${name}`);
+}
+
+// inGroup: show which group the tab lives in (used by the category layout).
+function renderTab(t, inGroup) {
   const isSel = selected.has(t.id);
   const tagsBox = el("span", { class: "tags" },
     ...t.tags.map((tag) => el("span", { class: "tag", title: "Filter by tag", onclick: () => toggleTagFilter(tag) }, `#${tag}`)),
@@ -212,7 +291,7 @@ function renderTab(t) {
           }
         },
       }, t.title || t.url),
-      el("div", { class: "sub" }, el("span", { class: "host" }, hostOf(t.url)), el("span", {}, "·"), el("span", {}, timeAgo(t.savedAt)), tagsBox),
+      el("div", { class: "sub" }, el("span", { class: "host" }, hostOf(t.url)), el("span", {}, "·"), el("span", {}, timeAgo(t.savedAt)), inGroup && el("span", { class: "in-group", title: "Group", style: { "--gcolor": inGroup.color } }, inGroup.name), tagsBox),
     ),
     el("div", { class: "row-tools" },
       el("button", { class: "ghost", title: "Edit tags", onclick: () => editTags(t, tagsBox) }, "Tags"),
@@ -309,6 +388,13 @@ async function deleteGroup(g, count) {
   if (activeGroup === g.id) activeGroup = "";
 }
 
+// Say where tabs went when tagging moved them out of the Inbox.
+function toastFiled({ filed = [] } = {}) {
+  if (!filed.length) return;
+  const names = [...new Set(filed.map((f) => f.group))];
+  toast(`Moved ${filed.length} tab${filed.length === 1 ? "" : "s"} from Inbox to ${names.join(", ")}`, 4000);
+}
+
 function editTags(t, box) {
   const input = el("input", { type: "text", class: "tag-edit", value: t.tags.join(", "), placeholder: "comma, separated, tags" });
   let finished = false;
@@ -316,7 +402,7 @@ function editTags(t, box) {
     if (finished) return;
     finished = true;
     input.blur();
-    if (save) await op("setTags", t.id, input.value.split(","));
+    if (save) toastFiled(await op("setTags", t.id, input.value.split(",")));
     else render();
   };
   input.addEventListener("keydown", (e) => {
@@ -370,7 +456,7 @@ $("sel-tag").addEventListener("click", () => {
 $("tag-dialog").addEventListener("close", async () => {
   if ($("tag-dialog").returnValue === "cancel") return;
   const tags = $("tag-input").value.split(",").map((s) => s.trim()).filter(Boolean);
-  if (tags.length) await send("tagTabs", { ids: [...selected], tags });
+  if (tags.length) toastFiled(await send("tagTabs", { ids: [...selected], tags }));
 });
 $("sel-ai").addEventListener("click", () => runAiTag([...selected], false));
 $("sel-open").addEventListener("click", () => send("openTabs", { ids: [...selected] }));
@@ -390,7 +476,7 @@ async function runAiTag(ids, onlyUntagged) {
   btn.textContent = "Tagging…";
   try {
     const r = await send("aiTag", { ids, onlyUntagged });
-    toast(r.tagged ? `Tagged ${r.tagged} tab${r.tagged === 1 ? "" : "s"}` : "Nothing to tag");
+    toast(r.tagged ? `Tagged ${r.tagged} tab${r.tagged === 1 ? "" : "s"}${r.filed ? `, moved ${r.filed} out of the Inbox` : ""}` : "Nothing to tag");
   } catch (e) {
     toast(String(e.message || e).replace(/^Error: /, ""), 6000);
   } finally {
@@ -399,19 +485,28 @@ async function runAiTag(ids, onlyUntagged) {
   }
 }
 
-$("ai-tag").addEventListener("click", () => runAiTag(activeGroup ? tabsInGroup(state, activeGroup).map((t) => t.id) : undefined, true));
+$("ai-tag").addEventListener("click", () => {
+  let ids;
+  if (activeGroup) ids = tabsInGroup(state, activeGroup).map((t) => t.id);
+  else if (activeCategory) ids = [...cats].filter(([, name]) => name === activeCategory).map(([id]) => id);
+  runAiTag(ids, true);
+});
 
 $("add-group").addEventListener("click", async () => {
   const name = prompt("New group name");
   if (!name) return;
   const g = await op("addGroup", name);
-  activeGroup = g.id;
+  showIn("groups", g.id);
 });
 
-$("nav-all").addEventListener("click", () => {
-  activeGroup = "";
-  render();
-});
+$("nav-all").addEventListener("click", () => showIn(view));
+for (const b of document.querySelectorAll(".seg button")) {
+  b.addEventListener("click", () => {
+    showIn(b.dataset.view);
+    send("saveSettings", { patch: { viewBy: view } });
+  });
+}
+$("edit-categories").addEventListener("click", () => browser.runtime.openOptionsPage());
 
 // search
 let searchTimer;
@@ -526,7 +621,7 @@ function readHash() {
   }
   if (/^[a-z]+:\/\//i.test(h)) {
     $("q").value = "";
-    render();
+    showIn(view);
     const t = Object.values(state.tabs).find((x) => x.url === h);
     const row = t && document.querySelector(`.tab[data-id="${CSS.escape(t.id)}"]`);
     if (row) {

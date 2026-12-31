@@ -16,6 +16,9 @@ export const DEFAULT_SETTINGS = {
   restoreInNewWindow: false,
   syncEnabled: true,
   theme: "auto",
+  viewBy: "groups", // manager layout: "groups" or "categories"
+  autoFile: true, // move Inbox tabs to their category's group when first tagged
+  categoryRules: null, // [{ name, tags }], or null for the built-in rules
   ai: { ...DEFAULT_AI },
 };
 

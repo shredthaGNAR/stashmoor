@@ -1,10 +1,11 @@
 import "../lib/browser.js";
 import { ensureValid, sortedGroups } from "../lib/ops.js";
+import { formatRules, parseRules } from "../lib/categories.js";
 import { send, el, applyTheme, timeAgo } from "../ui/util.js";
 import { DEFAULT_SETTINGS } from "../lib/store.js";
 
 const $ = (id) => document.getElementById(id);
-const CHECKS = ["closeAfterSave", "skipDuplicates", "restoreInNewWindow", "removeOnRestore", "syncEnabled"];
+const CHECKS = ["closeAfterSave", "skipDuplicates", "restoreInNewWindow", "removeOnRestore", "syncEnabled", "autoFile"];
 
 async function load() {
   const r = await browser.storage.local.get(["settings", "state", "status"]);
@@ -20,6 +21,7 @@ async function load() {
   $("baseUrl").value = ai.baseUrl;
   $("maxTags").value = String(ai.maxTags);
   $("autoTag").checked = !!ai.autoTag;
+  $("categoryRules").value = formatRules(s.categoryRules);
   showSync(r.status || {});
 }
 
@@ -103,6 +105,28 @@ $("testAi").addEventListener("click", async () => {
   } catch (e) {
     aiMsg(String(e.message || e).replace(/^Error: /, ""), "err");
   }
+});
+
+async function saveCategories(getRules, done) {
+  const n = $("categoryStatus");
+  try {
+    const categoryRules = getRules();
+    await save({ categoryRules });
+    $("categoryRules").value = formatRules(categoryRules);
+    n.className = "ok";
+    n.textContent = done;
+  } catch (e) {
+    n.className = "err";
+    n.textContent = e.message;
+  }
+}
+$("saveCategories").addEventListener("click", () => saveCategories(() => {
+  const text = $("categoryRules").value;
+  // Unedited text stays on the built-in rules, so later improvements apply.
+  return text.trim() === formatRules(null) ? null : parseRules(text);
+}, "Saved."));
+$("resetCategories").addEventListener("click", () => {
+  if (confirm("Replace your category rules with the built-in ones?")) saveCategories(() => null, "Back to the built-in categories.");
 });
 
 $("syncNow").addEventListener("click", async () => {

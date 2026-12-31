@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Stashmoor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Save tabs and sessions for later: groups, drag and drop, search, duplicate removal, Firefox Sync, import/export and AI tagging.",
   "browser_specific_settings": {
     "gecko": {

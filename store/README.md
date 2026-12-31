@@ -12,10 +12,10 @@ Everything you paste or upload is in this folder:
 
 The upload files come from `npm run store:package`:
 
-- Firefox: `dist/stashmoor-0.2.0.zip`
-- Chrome: `dist/stashmoor-chromium-0.2.0.zip`
+- Firefox: `dist/stashmoor-0.3.0.zip`
+- Chrome: `dist/stashmoor-chromium-0.3.0.zip`
 
-Both are also in the project files as `stashmoor-firefox-0.2.0.zip` and `stashmoor-chromium-0.2.0.zip`. Build from `main` after the store PR is merged so the uploaded code matches the public repo, and tag that commit (`git tag v0.2.0 && git push origin v0.2.0`) so reviewers can find it.
+Both are also in the project files as `stashmoor-firefox-0.3.0.zip` and `stashmoor-chromium-0.3.0.zip`. Build from `main` after the store PR is merged so the uploaded code matches the public repo, and tag that commit (`git tag v0.2.0 && git push origin v0.2.0`) so reviewers can find it.
 
 ## Before you start
 
@@ -26,7 +26,7 @@ Both are also in the project files as `stashmoor-firefox-0.2.0.zip` and `stashmo
 
 1. Sign in at https://addons.mozilla.org/developers/ with a Mozilla account (create one if needed) and accept the developer agreement. Mozilla may ask you to turn on two-step authentication.
 2. Click **Submit a New Add-on**. Choose **On this site** (a listed add-on, so people can find it).
-3. Upload `dist/stashmoor-0.2.0.zip`. The validator should show no errors. Under platforms, tick **Firefox** only (not Android: the address bar icon and tab menus are desktop only).
+3. Upload `dist/stashmoor-0.3.0.zip`. The validator should show no errors. Under platforms, tick **Firefox** only (not Android: the address bar icon and tab menus are desktop only).
 4. **Do you need to submit source code?** Answer **No** (see `amo-notes.md`).
 5. Fill in the listing from `listing.md`: name, add-on URL (try `stashmoor`), summary, description, categories **Tabs** and **Bookmarks**, support website, your support email, licence **MIT**.
 6. Privacy policy: tick that the add-on has one and paste `privacy-policy.txt`.
@@ -40,7 +40,7 @@ Review usually takes from a few hours to a few days. AMO emails you the result. 
 1. Go to https://chrome.google.com/webstore/devconsole and sign in with the Google account you want to publish under. The developer email can't be changed later, so pick carefully.
 2. Accept the developer agreement and pay the one-time registration fee (it has been US$5; the console shows the current amount). Google requires 2-Step Verification on the account.
 3. In **Account**, set the publisher name and verify the contact email. When asked, declare yourself a **non-trader** if this is a personal, non-commercial project (traders must publish a legal name, phone and address).
-4. Click **New item** and upload `dist/stashmoor-chromium-0.2.0.zip`.
+4. Click **New item** and upload `dist/stashmoor-chromium-0.3.0.zip`.
 5. **Store listing** tab: description from `listing.md`, category **Workflow & Planning**, language English, store icon `assets/icon-128.png`, screenshots `assets/screenshot-1.png` to `-5.png`, small promo tile `assets/promo-small.png`, marquee `assets/promo-marquee.png` (optional), homepage and support URLs from `listing.md`.
 6. **Privacy** tab: paste every answer from `chrome-privacy.md` (single purpose, each permission, remote code, data usage, the three certifications, privacy policy URL).
 7. **Distribution** tab: Free, Public, all regions.
