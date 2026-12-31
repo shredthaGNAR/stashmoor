@@ -103,6 +103,31 @@ await p.waitForTimeout(200);
 check((await p.locator(".tab").count()) === 1 && (await p.inputValue("#q")) === "tag:recipes", "tag cloud filters by tag");
 await p.fill("#q", "");
 await p.waitForTimeout(200);
+// categories: worked out from tags, without moving anything
+await p.click("#view-categories");
+await p.waitForTimeout(200);
+check((await p.locator('.category[data-category="Food & drink"] .tab').count()) === 1, "tagged tab lands in its category");
+check((await p.locator('.category[data-category="Untagged"] .tab').count()) === 2, "tabs without tags are listed as Untagged");
+await p.evaluate((id) => browser.runtime.sendMessage({ cmd: "tagTabs", ids: [id], tags: ["javascript"] }), mdn.id);
+await p.waitForTimeout(300);
+check((await p.locator('.category[data-category="Development"] .tab').count()) === 1, "a new tag recategorises the tab straight away");
+await p.screenshot({ path: path.join(out, "categories.png"), fullPage: true });
+await p.click('#category-nav [data-category="Development"]');
+await p.waitForTimeout(100);
+check((await p.locator(".tab").count()) === 1, "sidebar category narrows the list");
+await p.fill("#q", "category:food");
+await p.click("#nav-all");
+await p.waitForTimeout(200);
+check((await p.locator(".tab").count()) === 1, "category: filter works in search");
+await p.fill("#q", "");
+await p.waitForTimeout(200);
+await p.click('.category[data-category="Food & drink"] button:has-text("Move to group")');
+await p.waitForTimeout(400);
+st = await p.evaluate(() => browser.storage.local._data().state);
+check(st.groups[st.tabs[pasta.id].groupId].name === "Food & drink", "a category can be turned into a group");
+await p.click("#view-groups");
+await p.waitForTimeout(200);
+check((await p.evaluate(() => browser.storage.local._data().settings.viewBy)) === "groups", "layout choice is remembered");
 // selection + move to new group
 await p.click(`.tab[data-id="${mdn.id}"] input[type=checkbox]`);
 await p.selectOption("#sel-move", "__new");
@@ -154,6 +179,13 @@ await p.waitForTimeout(300);
 const settings = await p.evaluate(() => browser.storage.local._data().settings);
 check(settings.ai.apiKey === "sk-test", "options saves API key locally");
 check(!JSON.stringify(await p.evaluate(() => browser.storage.sync._data())).includes("sk-test"), "API key never reaches storage.sync");
+await p.fill("#categoryRules", "Pasta night: pasta, recipes\nReading: articles");
+await p.click("#saveCategories");
+await p.waitForTimeout(300);
+check((await p.evaluate(() => browser.storage.local._data().settings.categoryRules)).length === 2, "options saves custom category rules");
+await p.click("#resetCategories");
+await p.waitForTimeout(300);
+check((await p.evaluate(() => browser.storage.local._data().settings.categoryRules)) === null, "options resets to the built-in rules");
 await p.screenshot({ path: path.join(out, "options.png"), fullPage: true });
 if (!CHROMIUM) {
   // Firefox 140+ data consent: asked for with the host permission, and AI

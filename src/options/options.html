@@ -62,6 +62,20 @@
     </section>
 
     <section>
+      <h2>Categories</h2>
+      <p class="muted">Every saved tab is sorted into a category from its tags, whether you or the AI added them. One category per line: a name, a colon, then the tags that belong to it.
+        Tags you don't list become their own category once two tabs share them.</p>
+      <label class="field">Category rules
+        <textarea id="categoryRules" rows="12" spellcheck="false"></textarea>
+      </label>
+      <div class="row">
+        <button id="saveCategories" class="primary">Save categories</button>
+        <button id="resetCategories">Reset to built-in</button>
+        <span id="categoryStatus" class="muted"></span>
+      </div>
+    </section>
+
+    <section>
       <h2>Appearance & shortcuts</h2>
       <label class="field">Theme
         <select id="theme"><option value="auto" data-browser-name>Match Firefox</option><option value="light">Light</option><option value="dark">Dark</option></select>

@@ -31,7 +31,7 @@ function renderGroups() {
 
 function renderResults() {
   const q = $("q").value.trim();
-  const list = search(state, q).slice(0, q ? 50 : 8);
+  const list = search(state, q, settings.categoryRules).slice(0, q ? 50 : 8);
   $("results").replaceChildren(
     ...list.map((t) =>
       el("li", {},

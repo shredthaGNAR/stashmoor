@@ -1,6 +1,6 @@
 {
   "name": "stashmoor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Browser extension (Firefox and Chromium) to save tabs and sessions for later.",

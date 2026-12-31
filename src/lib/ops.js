@@ -1,3 +1,5 @@
+import { categorize } from "./categories.js";
+
 // Pure data operations on the Stashmoor state. No browser APIs here, so this
 // module is unit-tested with plain Node.
 //
@@ -276,10 +278,10 @@ export function allTags(state) {
 // ---------- search ----------
 
 // Query syntax: free words match title/url/note/tags/group name (all must
-// match). Filters: tag:x  group:x  site:x  -word (exclude).
+// match). Filters: tag:x  group:x  category:x  site:x  -word (exclude).
 export function parseQuery(q) {
-  const out = { words: [], tags: [], groups: [], sites: [], not: [] };
-  const re = /(-)?(?:(tag|group|site|in):)?(?:"([^"]+)"|(\S+))/gi;
+  const out = { words: [], tags: [], groups: [], categories: [], sites: [], not: [] };
+  const re = /(-)?(?:(tag|group|category|cat|site|in):)?(?:"([^"]+)"|(\S+))/gi;
   let m;
   while ((m = re.exec(q || ""))) {
     const val = (m[3] ?? m[4] ?? "").toLowerCase();
@@ -288,6 +290,7 @@ export function parseQuery(q) {
     if (m[1] && !key) out.not.push(val);
     else if (key === "tag") out.tags.push(val.replace(/^#/, ""));
     else if (key === "group" || key === "in") out.groups.push(val);
+    else if (key === "category" || key === "cat") out.categories.push(val);
     else if (key === "site") out.sites.push(val);
     else if (val.startsWith("#") && val.length > 1) out.tags.push(val.slice(1));
     else out.words.push(val);
@@ -295,7 +298,8 @@ export function parseQuery(q) {
   return out;
 }
 
-export function matchTab(state, t, pq) {
+// cats is the Map from categorize(); only needed for category: filters.
+export function matchTab(state, t, pq, cats) {
   const group = state.groups[t.groupId];
   const gname = (group?.name || "").toLowerCase();
   let host = "";
@@ -305,15 +309,17 @@ export function matchTab(state, t, pq) {
   const hay = `${t.title}\n${t.url}\n${t.note || ""}\n${t.tags.join(" ")}\n${gname}`.toLowerCase();
   if (pq.tags.some((x) => !t.tags.some((tag) => tag === x || tag.startsWith(x)))) return false;
   if (pq.groups.some((x) => !gname.includes(x))) return false;
+  if (pq.categories.some((x) => !(cats?.get(t.id) || "").toLowerCase().includes(x))) return false;
   if (pq.sites.some((x) => !host.includes(x))) return false;
   if (pq.not.some((x) => hay.includes(x))) return false;
   return pq.words.every((w) => hay.includes(w));
 }
 
-export function search(state, q) {
+export function search(state, q, categoryRules) {
   const pq = parseQuery(q);
+  const cats = pq.categories.length ? categorize(Object.values(state.tabs), categoryRules) : null;
   return Object.values(state.tabs)
-    .filter((t) => matchTab(state, t, pq))
+    .filter((t) => matchTab(state, t, pq, cats))
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 
