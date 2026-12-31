@@ -388,6 +388,13 @@ async function deleteGroup(g, count) {
   if (activeGroup === g.id) activeGroup = "";
 }
 
+// Say where tabs went when tagging moved them out of the Inbox.
+function toastFiled({ filed = [] } = {}) {
+  if (!filed.length) return;
+  const names = [...new Set(filed.map((f) => f.group))];
+  toast(`Moved ${filed.length} tab${filed.length === 1 ? "" : "s"} from Inbox to ${names.join(", ")}`, 4000);
+}
+
 function editTags(t, box) {
   const input = el("input", { type: "text", class: "tag-edit", value: t.tags.join(", "), placeholder: "comma, separated, tags" });
   let finished = false;
@@ -395,7 +402,7 @@ function editTags(t, box) {
     if (finished) return;
     finished = true;
     input.blur();
-    if (save) await op("setTags", t.id, input.value.split(","));
+    if (save) toastFiled(await op("setTags", t.id, input.value.split(",")));
     else render();
   };
   input.addEventListener("keydown", (e) => {
@@ -449,7 +456,7 @@ $("sel-tag").addEventListener("click", () => {
 $("tag-dialog").addEventListener("close", async () => {
   if ($("tag-dialog").returnValue === "cancel") return;
   const tags = $("tag-input").value.split(",").map((s) => s.trim()).filter(Boolean);
-  if (tags.length) await send("tagTabs", { ids: [...selected], tags });
+  if (tags.length) toastFiled(await send("tagTabs", { ids: [...selected], tags }));
 });
 $("sel-ai").addEventListener("click", () => runAiTag([...selected], false));
 $("sel-open").addEventListener("click", () => send("openTabs", { ids: [...selected] }));
@@ -469,7 +476,7 @@ async function runAiTag(ids, onlyUntagged) {
   btn.textContent = "Tagging…";
   try {
     const r = await send("aiTag", { ids, onlyUntagged });
-    toast(r.tagged ? `Tagged ${r.tagged} tab${r.tagged === 1 ? "" : "s"}` : "Nothing to tag");
+    toast(r.tagged ? `Tagged ${r.tagged} tab${r.tagged === 1 ? "" : "s"}${r.filed ? `, moved ${r.filed} out of the Inbox` : ""}` : "Nothing to tag");
   } catch (e) {
     toast(String(e.message || e).replace(/^Error: /, ""), 6000);
   } finally {

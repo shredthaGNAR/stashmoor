@@ -137,6 +137,17 @@ async function aiConsent() {
 }
 const NO_CONSENT = "AI tagging needs your OK to send tab titles and URLs. Open Stashmoor settings and click Save AI settings.";
 
+// Change tags with tagFn(state), then file newly tagged Inbox tabs into their
+// category's group if that setting is on. Returns the tabs that moved.
+async function tagTabs(ids, tagFn) {
+  const { autoFile, categoryRules } = await loadSettings();
+  return mutate((state) => {
+    if (autoFile) return ops.tagAndFile(state, ids, tagFn, categoryRules);
+    tagFn(state);
+    return [];
+  });
+}
+
 let tagQueue = new Set();
 let tagTimer;
 
@@ -165,18 +176,17 @@ async function aiTag({ ids, onlyUntagged = true } = {}) {
   const vocab = ops.allTags(state).map(([t]) => t);
   try {
     const result = await suggestTags(ai, tabs, vocab);
-    const n = await mutate((s) => {
-      let c = 0;
+    let n = 0;
+    const filed = await tagTabs(Object.keys(result), (s) => {
       for (const [id, tags] of Object.entries(result)) {
         if (s.tabs[id] && tags.length) {
           ops.addTagsTo(s, id, tags);
-          c++;
+          n++;
         }
       }
-      return c;
     });
     await setStatus({ aiError: "", aiLastRun: Date.now() });
-    return { tagged: n };
+    return { tagged: n, filed: filed.length };
   } catch (e) {
     await setStatus({ aiError: String(e.message || e), aiLastRun: Date.now() });
     throw e;
@@ -332,6 +342,9 @@ onMessage((msg) => {
       return openManager(msg.query);
     case "op":
       if (!ALLOWED_OPS.has(msg.name)) return Promise.reject(new Error("Unknown op " + msg.name));
+      if (msg.name === "setTags" || msg.name === "addTagsTo") {
+        return tagTabs([msg.args[0]], (state) => ops[msg.name](state, ...msg.args)).then((filed) => ({ filed }));
+      }
       return mutate((state) => {
         const r = ops[msg.name](state, ...(msg.args || []));
         return r && typeof r === "object" && !Array.isArray(r) ? { ...r } : r;
@@ -341,7 +354,7 @@ onMessage((msg) => {
     case "moveTabs":
       return mutate((state) => msg.ids.forEach((id) => ops.moveTab(state, id, msg.groupId, msg.beforeId)));
     case "tagTabs":
-      return mutate((state) => msg.ids.forEach((id) => ops.addTagsTo(state, id, msg.tags)));
+      return tagTabs(msg.ids, (state) => msg.ids.forEach((id) => ops.addTagsTo(state, id, msg.tags))).then((filed) => ({ filed }));
     case "aiTag":
       return aiTag(msg);
     case "testAI":

@@ -1,4 +1,4 @@
-import { categorize } from "./categories.js";
+import { categorize, isRuleCategory } from "./categories.js";
 
 // Pure data operations on the Stashmoor state. No browser APIs here, so this
 // module is unit-tested with plain Node.
@@ -245,6 +245,35 @@ export function moveTab(state, id, groupId, beforeId = null, now = Date.now()) {
       x.updatedAt = now;
     }
   });
+}
+
+// Run tagFn(state), then file the given tabs that just got their first tags out
+// of the Inbox into their category's group, creating the group if needed. Tabs
+// that already had tags, or live in another group, are left where they are, so
+// a tab the user drags back to the Inbox stays there.
+//
+// Only rule categories get a new group. Categories made up from a shared tag
+// are used if a group with that name exists, to avoid lots of tiny groups.
+// Returns [{ id, group }] for the tabs that moved.
+export function tagAndFile(state, ids, tagFn, rules, now = Date.now()) {
+  const fresh = ids.filter((id) => state.tabs[id]?.groupId === INBOX_ID && !state.tabs[id].tags.length);
+  tagFn(state);
+  const tagged = fresh.filter((id) => state.tabs[id]?.tags.length);
+  if (!tagged.length) return [];
+  const cats = categorize(Object.values(state.tabs), rules);
+  const filed = [];
+  for (const id of tagged) {
+    const name = cats.get(id);
+    // A fixed id per category, so two devices that both create the group end up
+    // with one after sync, and it is still found if the user renames it.
+    const groupId = "category-" + name.toLowerCase();
+    const group =
+      state.groups[groupId] || findGroupByName(state, name) || (isRuleCategory(name, rules) ? addGroup(state, name, now, groupId) : null);
+    if (!group || group.id === INBOX_ID) continue;
+    moveTab(state, id, group.id, null, now);
+    filed.push({ id, group: group.name });
+  }
+  return filed;
 }
 
 export function normalizeTags(tags) {

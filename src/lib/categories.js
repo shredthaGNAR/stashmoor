@@ -37,6 +37,8 @@ const norm = (s) => stem(slug(s));
 
 const rulesOrDefault = (rules) => (Array.isArray(rules) ? rules : DEFAULT_RULES);
 
+export const isRuleCategory = (name, rules) => rulesOrDefault(rules).some((r) => r.name === name);
+
 // Work out every tab's category. Returns Map(tabId -> category name).
 //
 // 1. Each tag votes for the rules that list it (2 points for the whole tag, 1

@@ -41,7 +41,7 @@ SYNC WITHOUT A NEW ACCOUNT
 Stashmoor keeps everything on your device and mirrors a compact copy into your browser's own sync storage (Firefox Sync, or Chrome/Edge/Brave sync with Extensions turned on). Edits merge tab by tab, so two devices don't overwrite each other. There's room for roughly 600 to 1,500 tabs.
 
 AUTOMATIC CATEGORIES
-Tabs are sorted into topics such as Development, Travel or Food & drink from their tags. Browse by category instead of by group, and edit the rules to suit you. It all happens on your device.
+Tabs are sorted into topics such as Development, Travel or Food & drink from their tags. Browse by category instead of by group, and edit the rules to suit you. Tabs in the Inbox can file themselves into the matching group once they are tagged. All the sorting happens on your device.
 
 IMPORT AND EXPORT
 Full JSON backups, bookmarks HTML (to and from any browser), OneTab lists, or any pasted list of URLs.

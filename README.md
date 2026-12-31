@@ -78,10 +78,11 @@ Use **AI tag** in the manager to tag everything untagged (or everything in the s
 
 ## Categories
 
-Categories are worked out from each tab's tags, so they update as soon as you or the AI change a tag. Nothing leaves the browser for this, and a tab stays in its group unless you click **Move to group** on a category.
+Categories are worked out from each tab's tags, so they update as soon as you or the AI change a tag. Nothing leaves the browser for this, and looking at categories never moves a tab. Tabs move only in two cases: auto-filing (below), or **Move to group** on a category.
 
 - Built-in rules cover 17 topics. When a tab's tags match several, the best match wins, and the earlier tag breaks a tie.
 - Tags no rule covers become their own category once two tabs share them. The rest go to **Other**, and tabs without tags to **Untagged**.
+- **Auto-filing.** When a tab in the Inbox gets its first tags, from the AI or from you, it moves into its category's group, which is created if needed. Tabs in Other stay in the Inbox, as do ones whose category comes from a shared tag, unless a group with that name exists. Tabs saved to any other group or session never move, and a tab you drag back to the Inbox stays there. Turn it off in settings.
 - Edit the rules in settings, one per line: `Name: tag, tag`. Rules are stored per device and are not synced or exported.
 
 ## Development

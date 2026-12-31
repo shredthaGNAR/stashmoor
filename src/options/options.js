@@ -5,7 +5,7 @@ import { send, el, applyTheme, timeAgo } from "../ui/util.js";
 import { DEFAULT_SETTINGS } from "../lib/store.js";
 
 const $ = (id) => document.getElementById(id);
-const CHECKS = ["closeAfterSave", "skipDuplicates", "restoreInNewWindow", "removeOnRestore", "syncEnabled"];
+const CHECKS = ["closeAfterSave", "skipDuplicates", "restoreInNewWindow", "removeOnRestore", "syncEnabled", "autoFile"];
 
 async function load() {
   const r = await browser.storage.local.get(["settings", "state", "status"]);
